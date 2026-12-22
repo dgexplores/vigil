@@ -43,6 +43,26 @@ def check(url):
         expect(mobile.locator("#decision")).to_contain_text("Blocked")
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
         print("PASS: isolated sessions, threshold, review, lock, reload, history, rejection, reset")
+        desktop.click("#confirm")
+        expect(desktop.locator("#badge")).to_have_text("Active")
+        desktop.click("#send")
+        expect(desktop.locator("#total")).to_have_text("2 posted · $1,525")
+        desktop.reload()
+        expect(desktop.locator("#resolution")).to_contain_text("lock released")
+        with desktop.expect_download() as download:
+            desktop.click("#export")
+        import json
+        report = json.loads(download.value.path().read_text())
+        assert report["cases"][1]["receipt"] is None
+        assert report["cases"][0]["receipt"] and report["total"] == 1525
+        assert list(report["reviews"].values())[0]["outcome"] == "confirmed"
+        mobile.click("#dispute")
+        expect(mobile.locator("#resolution")).to_contain_text("lock retained")
+        expect(mobile.locator("#badge")).to_have_text("Outgoing locked")
+        mobile.click("#send")
+        expect(mobile.locator("#list button")).to_have_count(3)
+        expect(mobile.locator("#total")).to_have_text("1 posted · $1,500")
+        print("PASS: confirmed release, disputed lock retained and case file reconciled")
         browser.close()
 
 

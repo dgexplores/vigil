@@ -50,8 +50,15 @@ li p{margin:3px 0;font-size:15px}
 <ol id="steps"></ol>
 <div id="note">The case file will show the monitor, investigator, orchestrator and database outcome.</div>
 </article></section>
-<article style="margin-top:18px"><div class="line"><h2>Recent attempts</h2><small>Choose an attempt to inspect its decision.</small></div>
-<div id="list">No payments yet.</div></article>
+<article id="review" hidden style="margin-top:18px;background:#fffaf0">
+<h2>Resolve the alert</h2>
+<p id="reason"></p>
+<p>Imagine you called the customer on a verified number. What did they say? This simulated decision is final for this alert.</p>
+<div class="line"><button id="confirm">They authorized it · release lock</button><button id="dispute">They deny it · keep locked</button></div>
+</article>
+
+<article style="margin-top:18px"><div class="line"><h2>Case history</h2><button id="export" disabled>Download case file</button><small>Choose an attempt to inspect its decision.</small></div>
+<p id="resolution" role="status"></p><div id="list">No payments yet.</div></article>
 <footer><small>This isolated simulation uses a transparent scoring policy and the bank demo’s PostgreSQL lock trigger. Gemini can suggest an analyst check. It cannot lock accounts here. The bank demo runs a separate agent pipeline. Cases are temporary.</small></footer>
 </main>
 <script>
@@ -80,26 +87,56 @@ function inspect(c){
   selected=c?.request;
   for(const item of $('list').children)item.classList.toggle('chosen',item.dataset.key===selected);
   $('steps').replaceChildren();
-  $('decision').textContent=c?usd(c.dollars)+' · '+c.decision:'Waiting for a transfer';
+  $('decision').textContent=c?usd(c.dollars)+' · '+(current.reviews?.[selected]?.outcome==='confirmed'?'Posted · released':c.decision):'Waiting for a transfer';
   $('score').textContent=c?.score!=null?c.score+'/10':'';
   if(!c){$('note').textContent='Start with the high-risk example. Inspect the score, then try a smaller payment.';return}
   if(c.decision==='Blocked'){
     step('Ledger · payment declined',c.reasons[0]);
-    step('Monitor · no new transaction','The total is unchanged. The earlier account lock is still in force.');
+    step('Monitor · no new transaction','The total is unchanged. The account was locked at the time of this attempt.');
     $('note').textContent='Select the earlier transfer below to review the lock decision.';return;
   }
   step('Monitor · transfer posted',c.score==null?c.reasons[0]:'Amount exceeded $1,000. Opened an investigation.');
   if(c.score==null){$('note').textContent='No investigation needed. Try a high-risk transfer next.';return}
   step('Investigator · risk signals',c.reasons.join(' · '));
   step('Orchestrator · '+(c.score>=7?'restrict account':'keep active'),c.score+' out of 10. Lock threshold is 7.');
-  step('Actuator · '+(c.score>=7?'lock recorded':'no restriction'),c.score>=7?'The original transfer stands. PostgreSQL will block the next payment.':'Future transfers can proceed.');
+  step('Actuator · '+(c.score>=7?'lock recorded':'no restriction'),c.score>=7?'The original transfer stands. Subsequent payments are blocked until release.':'Future transfers can proceed.');
   $('note').textContent='Requesting a second opinion from Gemini…';
   api('advice?request='+c.request).catch(()=>({})).then(r=>{
     if(selected===c.request)$('note').textContent=r.note?'Gemini analyst suggestion'+(r.cached?' · cached':'')+' — '+r.note:'Gemini unavailable. The policy decision above is independent of the model.';
   });
 }
+function latestAlert(){
+  return current.cases?.find(c=>c.score>=7);
+}
+function showReview(){
+  const alert=latestAlert(), review=current.reviews?.[alert?.request];
+  $('review').hidden=!alert||!!review||!current.locked;
+  if(alert)$('reason').textContent='Review '+usd(alert.dollars)+' to '+(alert.payee==='new'?'Cedar Supply':'North Market')+' · Receipt #'+alert.receipt+'. A high score alone does not prove fraud.';
+  $('export').disabled=!current.cases?.length;
+  $('resolution').textContent=!review?'':(review.outcome==='confirmed'?'Customer confirmed · lock released. Try another payment.':'Customer disputed · lock retained for escalation.')+' '+new Date(review.at).toLocaleString();
+}
+async function decide(outcome){
+  if($('send').disabled)return;
+  busy(true);
+  try {
+    const s=await api('review',{request:latestAlert().request,outcome});
+    render(s);$('message').textContent='';
+    if(!s.locked)preset(25,false);
+  } catch(e){$('message').textContent='Could not confirm the review. Refresh to check the saved decision.'}
+  finally{busy(false)}
+}
+$('confirm').onclick=()=>decide('confirmed');
+$('dispute').onclick=()=>decide('disputed');
+$('export').onclick=()=>{
+  const link=document.createElement('a');
+  const file={environment:'Vigil synthetic ledger',threshold:7,exported:new Date().toISOString(),...current};
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
+  link.download='vigil-'+current.account+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+
 function render(s){
-  current=s;
+  current=s;showReview();
   $('account').textContent=s.account?'Demo account · '+s.account:'New demo account';
   $('badge').textContent=s.locked?'Outgoing locked':'Active';
   $('badge').className=s.locked?'lock':'';
@@ -112,13 +149,13 @@ function render(s){
   for(const c of s.cases||[]){
     const button=document.createElement('button');
     button.dataset.key=c.request;
-    button.textContent=usd(c.dollars)+' · '+(c.payee==='new'?'Cedar Supply':'North Market')+' · '+c.decision+' · #'+c.request.slice(0,8);
+    button.textContent=usd(c.dollars)+' · '+(c.payee==='new'?'Cedar Supply':'North Market')+' · '+c.decision+' · '+(c.receipt?'Receipt '+c.receipt:'No receipt')+' · '+new Date(c.at).toLocaleTimeString();
     button.onclick=()=>inspect(c);$('list').append(button);
   }
   inspect(s.cases?.[0]);
 }
 function busy(flag){
-  for(const id of ['send','reset','risk','usual','amount','device','payee'])$(id).disabled=flag;
+  for(const id of ['send','confirm','dispute','reset','risk','usual','amount','device','payee'])$(id).disabled=flag;
 }
 $('reset').onclick=()=>{
   token=crypto.randomUUID();sessionStorage.setItem('vigil-case',token);pending=null;

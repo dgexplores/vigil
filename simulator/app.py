@@ -59,11 +59,41 @@ def health():
 
 
 def snapshot(db, account):
-    rows = db.execute("SELECT result FROM cases WHERE account=%s ORDER BY id DESC LIMIT 12", (account,))
+    rows = db.execute("SELECT result FROM cases WHERE account=%s ORDER BY id DESC LIMIT 30", (account,))
     cases = [row[0] for row in rows]
     count, total = db.execute("SELECT count(*),coalesce(sum(amount),0) FROM transactions WHERE from_acct=%s", (account,)).fetchone()
     locked = bool(db.execute("SELECT 1 FROM vigil_account_locks WHERE account_id=%s", (account,)).fetchone())
-    return dict(account=account, cases=cases, locked=locked, count=count, total=total//100)
+    reviews = {str(req): {"outcome": outcome, "at": timestamp.isoformat()} for req,outcome,timestamp in
+               db.execute("SELECT request,outcome,recorded_at FROM reviews WHERE account=%s", (account,))}
+    return dict(account=account, cases=cases, reviews=reviews, locked=locked, count=count, total=total//100)
+
+
+
+class Review(BaseModel):
+    request: UUID
+    outcome: Literal["confirmed", "disputed"]
+
+
+@app.post("/lab/review")
+def review(item: Review, x_session: UUID = Header()):
+    # Serialize with transfers. Only a current, unresolved case can authorize release.
+    with connect() as db:
+        row = db.execute("SELECT id FROM customers WHERE token=%s FOR UPDATE", (x_session,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        account = str(row[0]).zfill(10)
+        active = db.execute("""SELECT request FROM cases
+            WHERE account=%s AND (result->>'score')::int>=7 ORDER BY id DESC LIMIT 1""",
+            (account,)).fetchone()
+        if not active or active[0] != item.request:
+            raise HTTPException(409, "This case is no longer active.")
+        inserted = db.execute("""INSERT INTO reviews(account, request, outcome) VALUES(%s,%s,%s)
+            ON CONFLICT DO NOTHING RETURNING outcome""", (account,item.request,item.outcome)).fetchone()
+        if not inserted:
+            raise HTTPException(409, "Case already reviewed.")
+        if item.outcome == "confirmed":
+            db.execute("DELETE FROM vigil_account_locks WHERE account_id=%s", (account,))
+        return snapshot(db, account)
 
 
 @app.get("/lab/state")
@@ -88,11 +118,12 @@ def transfer(tx: Transfer, x_session: UUID = Header()):
         recipient = PAYEES[tx.payee]
         first = tx.payee == "new" and not db.execute(
             "SELECT 1 FROM transactions WHERE from_acct=%s AND to_acct=%s", (account, recipient)).fetchone()
+        receipt = None
         try:
             with db.transaction():
-                db.execute("""INSERT INTO transactions(from_acct,to_acct,from_route,to_route,amount,timestamp)
-                           VALUES(%s,%s,'883745000','883745000',%s,now())""",
-                           (account, recipient, tx.dollars*100))
+                receipt = db.execute("""INSERT INTO transactions(from_acct,to_acct,from_route,to_route,amount,timestamp)
+                           VALUES(%s,%s,'883745000','883745000',%s,now()) RETURNING transaction_id""",
+                           (account, recipient, tx.dollars*100)).fetchone()[0]
         except psycopg.errors.CheckViolation as exc:
             if exc.diag.message_primary != 'Sending account is locked by Vigil':
                 raise
@@ -103,7 +134,8 @@ def transfer(tx: Transfer, x_session: UUID = Header()):
             if score is not None and score >= 7:
                 db.execute("INSERT INTO vigil_account_locks(account_id) VALUES(%s)", (account,))
                 decision = "Posted · locked"
-        result = dict(tx.model_dump(mode="json"), score=score, reasons=reasons, decision=decision, first=first)
+        result = dict(tx.model_dump(mode="json"), score=score, reasons=reasons, decision=decision, first=first, receipt=receipt,
+                      at=db.execute("SELECT now()").fetchone()[0].isoformat())
         db.execute("INSERT INTO cases(account,request,result) VALUES(%s,%s,%s)", (account,tx.request,Jsonb(result)))
         return snapshot(db, account)
 
