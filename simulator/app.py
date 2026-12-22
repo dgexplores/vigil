@@ -11,7 +11,6 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from psycopg.types.json import Jsonb
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 PAGE = Path(__file__).with_name("index.html")
@@ -76,6 +75,7 @@ def state(x_session: UUID = Header()):
 
 @app.post("/lab/transfer")
 def transfer(tx: Transfer, x_session: UUID = Header()):
+    from psycopg.types.json import Jsonb
     import psycopg
     with connect() as db:
         row = db.execute("""INSERT INTO customers(token) VALUES(%s)
