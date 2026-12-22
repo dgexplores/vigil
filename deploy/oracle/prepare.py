@@ -93,7 +93,7 @@ def prepare(state, hostname, key_file=None, portfolio_dir=None):
                 suffix += """RUN sed -i '/<!-- Main Content -->/a <div class="text-center mt-3"><a class="btn btn-primary" href="/lab/">Try Vigil investigation simulator without signing in</a></div>' templates/login.html
 """
             build.pop('dockerfile')
-            build['dockerfile_inline'] = (context / 'Dockerfile').read_text() + suffix
+            build['dockerfile_inline'] = (context / 'Dockerfile').read_text().replace('$', '$$') + suffix
         svc = {'build': build, 'image': 'vigil-local/' + name + ':arm64', 'restart': 'unless-stopped', 'environment': env, 'mem_limit': '512m' if java else {'frontend': '128m', 'userservice': '192m', 'contacts': '128m'}.get(name, '256m'), 'logging': {'driver': 'json-file', 'options': {'max-size': '5m', 'max-file': '2'}}}
         if java:
             # Upstream metric labels parse the prefix before the first hyphen.

@@ -19,6 +19,12 @@ class OracleDeploymentTests(unittest.TestCase):
             before = (state / 'credentials.json').read_bytes()
             document = json.loads(output.read_text())
             services = document['services']
+            self.assertIn('$$PORT', services['frontend']['build']['dockerfile_inline'])
+            self.assertEqual(services['lab']['environment']['PGHOST'], 'lab-db')
+            self.assertNotIn('ports', services['lab-db'])
+            self.assertNotIn('ports', services['lab'])
+            self.assertNotIn('env_file', services['lab-db'])
+            self.assertIn('reverse_proxy lab:8080', (state / 'Caddyfile').read_text())
             for name in ['ledger-db', 'accounts-db', 'transaction-monitor-agent']:
                 self.assertTrue(services[name]['volumes'])
                 self.assertNotIn('ports', services[name])
