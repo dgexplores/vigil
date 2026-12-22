@@ -26,16 +26,50 @@ li p{margin:3px 0;font-size:15px}
 #list .chosen{border:2px solid #00846b;background:#f2faf7}
 #message{color:#923510}footer{margin-top:20px}button:focus-visible{outline:3px solid #009c85}
 @media(max-width:760px){section{grid-template-columns:1fr}article{padding:18px}nav a{margin-left:6px}main{padding:22px 0}}
+
+body{background:#eff3f5;color:#142c39;font-size:15px}
+main,nav{width:min(1150px,93%)}
+nav{padding:12px 0}nav strong{letter-spacing:-.7px}nav strong:before{content:'◈'}
+nav span{color:#d7e8e9}main{padding:27px 0}
+h1{font-size:34px;letter-spacing:-1.3px;margin:7px 0}h2{font-size:19px}
+.kicker{letter-spacing:1.6px;font-size:11px;text-transform:uppercase;color:#406373;font-weight:750}
+#strip{background:white;border:1px solid #d4dee2;margin-top:18px;border-radius:12px}
+#strip strong{font-size:17px}#total{font-weight:600;font-variant-numeric:tabular-nums}
+#status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+section{grid-template-columns:minmax(315px, .78fr) 1.22fr;margin-top:16px}
+article{border-radius:12px;padding:22px;box-shadow:0 2px 5px #18293605}
+button{font-size:14px;border-radius:8px;padding:9px 14px}
+#reset{border:none;color:#266353;text-decoration:underline}
+#decision{font-size:21px;letter-spacing:-.6px}
+#panel{border-top:4px solid #156757}#panel[data-hold=yes]{border-top-color:#c38437}
+#panel h2{margin-bottom:0}#panel>.line:first-child{margin-bottom:17px}
+#panel li{margin:17px 0}#panel li:before{font-weight:700;background:#eaf0f4;color:#345469}
+#panel li:not(:last-child):after{position:absolute;content:"";left:14px;top:33px;height:calc(100% - 19px);border-left:1px solid #cbdadd}
+#panel p{font-size:14px}
+#score{font-size:18px}
+#confirm{color:white;background:#07654f;border:0}
+#dispute{color:#932f14}
+#risk{background:#f2f7fa;color:#1c4d64}
+#list button{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;align-items:center;text-align:left;font-weight:500;border:0;border-bottom:1px solid #e3e9ed;border-radius:0;padding:14px}
+#list .chosen{border:0;border-left:3px solid #0a7358}
+#list span:last-child{text-align:right}#list b{font-size:16px}
+#tip{background:#173b4a;color:white;padding:15px 19px;border-radius:10px;display:flex;align-items:center;gap:15px;margin:14px 0}
+#tip b{white-space:nowrap;color:#95ebd0}
+#tip span{font-size:15px}#review{border-color:#ebd2aa}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600}#send{font-size:16px}
+@media(max-width:760px){section{grid-template-columns:1fr}#tip{display:block}#tip b{display:block;margin-bottom:5px}#list button{grid-template-columns:1fr 1fr}#list span:nth-child(2){text-align:right}#list span{font-size:13px}#strip{gap:6px}#strip strong{font-size:15px}h1{font-size:29px}article{padding:17px}#reset{padding:4px}nav strong{font-size:19px}#panel li{margin:13px 0}}
 </style>
 <header><nav><strong>Vigil</strong><span><a href="/login">Bank demo</a><a href="https://github.com/dgexplores/vigil">GitHub ↗</a></span></nav></header>
 <main>
-<h1>Investigate a transfer</h1>
-<p>Send a fictional payment, see why the account locks, then try sending $25. No sign-in or real money.</p>
-<div id="strip" class="line"><strong id="account">New demo account</strong><span id="total"></span><button id="reset">New account</button></div>
+<div class="kicker">Risk operations &nbsp; / &nbsp; Training workspace</div>
+<h1>Payment review</h1>
+<p>Protect a customer from a second suspicious payment without leaving a genuine customer locked out.</p>
+<div id="strip" class="line"><div id="status"><strong id="account">New account</strong><span id="badge">Active</span></div><span id="total"></span><button id="reset">Open fresh account</button></div>
+<div id="tip"><b id="task">Start here</b><span id="direction">Send the $1,500 payment below. No real money moves.</span></div>
 <section>
 <article>
-<h2>Transaction simulator</h2>
-<div class="line"><button id="usual">Routine · $80</button><button id="risk">High risk · $1,500</button></div>
+<div class="kicker">Customer view</div><h2>Send a payment</h2>
+<div class="line"><button id="usual">Usual · $80</button><button id="risk">Unusual · $1,500</button></div>
 <form id="form">
 <label>Amount in USD<input required type="number" id="amount" min="1" max="10000" step="1" value="1500"></label>
 <label>Recipient<select id="payee"><option value="new">Cedar Supply · new contact</option><option value="regular">North Market · regular payee</option></select></label>
@@ -45,21 +79,21 @@ li p{margin:3px 0;font-size:15px}
 <p id="message" role="alert"></p>
 </article>
 <article aria-live="polite" id="panel">
-<div class="line"><h2>Investigation</h2><span id="badge">Active</span></div>
-<div class="line"><strong id="decision">Waiting for a transfer</strong><span id="score"></span></div>
+<div class="line"><div><div class="kicker">Analyst view</div><h2>Why was this payment flagged?</h2></div></div>
+<div class="line"><strong id="decision">No payments yet</strong><span id="score"></span></div>
 <ol id="steps"></ol>
-<div id="note">The case file will show the monitor, investigator, orchestrator and database outcome.</div>
+<div id="note">Each transfer gets a receipt only if it posts.</div>
 </article></section>
 <article id="review" hidden style="margin-top:18px;background:#fffaf0">
-<h2>Resolve the alert</h2>
+<div class="kicker">Analyst decision</div><h2>Did the customer authorize this payment?</h2>
 <p id="reason"></p>
-<p>Imagine you called the customer on a verified number. What did they say? This simulated decision is final for this alert.</p>
+<p>In this exercise, choose the outcome of a call to a verified number. This closes the review and cannot be undone.</p>
 <div class="line"><button id="confirm">They authorized it · release lock</button><button id="dispute">They deny it · keep locked</button></div>
 </article>
 
 <article style="margin-top:18px"><div class="line"><h2>Case history</h2><button id="export" disabled>Download case file</button><small>Choose an attempt to inspect its decision.</small></div>
 <p id="resolution" role="status"></p><div id="list">No payments yet.</div></article>
-<footer><small>This isolated simulation uses a transparent scoring policy and the bank demo’s PostgreSQL lock trigger. Gemini can suggest an analyst check. It cannot lock accounts here. The bank demo runs a separate agent pipeline. Cases are temporary.</small></footer>
+<footer><details><summary>How this workspace works</summary><small>This isolated simulation uses a transparent scoring policy and the bank demo’s PostgreSQL lock trigger. Gemini can suggest an analyst check. It cannot lock accounts here. The bank demo runs a separate agent pipeline. Cases are temporary.</small></details></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -87,19 +121,26 @@ function inspect(c){
   selected=c?.request;
   for(const item of $('list').children)item.classList.toggle('chosen',item.dataset.key===selected);
   $('steps').replaceChildren();
-  $('decision').textContent=c?usd(c.dollars)+' · '+(current.reviews?.[selected]?.outcome==='confirmed'?'Posted · released':c.decision):'Waiting for a transfer';
+  $('decision').textContent=c?usd(c.dollars)+' · '+(current.reviews?.[selected]?.outcome==='confirmed'?'Posted · released':c.decision):'No payments yet';
   $('score').textContent=c?.score!=null?c.score+'/10':'';
-  if(!c){$('note').textContent='Start with the high-risk example. Inspect the score, then try a smaller payment.';return}
+  $('panel').dataset.hold=current.locked?'yes':'no';
+  $('panel').querySelector('h2').textContent=c?'Payment investigation':'What to look for';
+  if(!c){
+    step('A new recipient','The customer is sending money to Cedar Supply for the first time.');
+    step('An unfamiliar device','This payment comes from a device the bank does not recognize.');
+    step('A decision to make','If the account is restricted, try sending $25. Then decide what to do after speaking to the customer.');
+    $('note').textContent='For comparison, try the same amount with a regular recipient and a trusted device.';return
+  }
   if(c.decision==='Blocked'){
-    step('Ledger · payment declined',c.reasons[0]);
-    step('Monitor · no new transaction','The total is unchanged. The account was locked at the time of this attempt.');
+    step('Payment refused','The bank checked the restriction before saving this payment. No money moved.');
+    step('Balance protected','The total is unchanged. The account was locked at the time of this attempt.');
     $('note').textContent='Select the earlier transfer below to review the lock decision.';return;
   }
-  step('Monitor · transfer posted',c.score==null?c.reasons[0]:'Amount exceeded $1,000. Opened an investigation.');
+  step('Payment recorded',c.score==null?c.reasons[0]:'This payment went to '+(c.payee==='new'?'Cedar Supply':'North Market')+'. Payments over $1,000 get an extra check.');
   if(c.score==null){$('note').textContent='No investigation needed. Try a high-risk transfer next.';return}
-  step('Investigator · risk signals',c.reasons.join(' · '));
-  step('Orchestrator · '+(c.score>=7?'restrict account':'keep active'),c.score+' out of 10. Lock threshold is 7.');
-  step('Actuator · '+(c.score>=7?'lock recorded':'no restriction'),c.score>=7?'The original transfer stands. Subsequent payments are blocked until release.':'Future transfers can proceed.');
+  step('What changed',c.reasons.join(' · '));
+  step('Policy decision · '+(c.score>=7?'restrict account':'keep active'),c.score+' out of 10. Lock threshold is 7.');
+  step(c.score>=7?'Account restricted':'No restriction',c.score>=7?'The money already went out. Future payments are on hold until the customer confirms.':'Future transfers can proceed.');
   $('note').textContent='Requesting a second opinion from Gemini…';
   api('advice?request='+c.request).catch(()=>({})).then(r=>{
     if(selected===c.request)$('note').textContent=r.note?'Gemini analyst suggestion'+(r.cached?' · cached':'')+' — '+r.note:'Gemini unavailable. The policy decision above is independent of the model.';
@@ -121,7 +162,7 @@ async function decide(outcome){
   try {
     const s=await api('review',{request:latestAlert().request,outcome});
     render(s);$('message').textContent='';
-    if(!s.locked)preset(25,false);
+    if(!s.locked)preset(25,false); $('strip').scrollIntoView({block:'start'});
   } catch(e){$('message').textContent='Could not confirm the review. Refresh to check the saved decision.'}
   finally{busy(false)}
 }
@@ -137,11 +178,21 @@ $('export').onclick=()=>{
 
 function render(s){
   current=s;showReview();
-  $('account').textContent=s.account?'Demo account · '+s.account:'New demo account';
+  const reviewed=s.reviews?.[latestAlert()?.request];
+  const blocked=s.cases?.[0]?.decision==='Blocked';
+  const [task,detail]=!s.account?['Start here','Send $1,500 from a new device. Then check the analyst view. No real money moves.']:
+    s.locked && reviewed?['Escalation needed','The customer denied the payment. Keep the restriction and download the case file for the fraud team.']:
+    s.locked && blocked?['Payment stopped','No money left the account this time. Record the customer’s response below.']:
+    s.locked?['Account restricted','Try the $25 payment below. The restriction should stop it. Then review the alert.']:
+    reviewed && new Date(s.cases[0].at)<=new Date(reviewed.at)?['Access restored','Send $25 to verify access, then download the case file.']:
+    reviewed?['Review closed','The customer confirmed the earlier payment. Check the posted total and download the case file.']:
+    ['Payment accepted','The account is still active. Try an unusual payment or open a fresh account to compare.'];
+  $('task').textContent=task;$('direction').textContent=detail;
+  $('account').textContent=s.account?'Account •••• '+s.account.slice(-4):'New demo account';
   $('badge').textContent=s.locked?'Outgoing locked':'Active';
   $('badge').className=s.locked?'lock':'';
   $('total').textContent=(s.count||0)+' posted · '+usd(s.total||0);
-  $('send').textContent=s.locked?'Test blocked payment':'Send test transfer';
+  $('send').textContent=s.locked?'Try payment':'Send payment';
   $('hint').textContent=s.locked?'Try $25 to verify the lock. Start a new account to run another scenario.':'Transfers above $1,000 are reviewed. A score of 7 or more locks future payments.';
   if(s.locked)preset(25,false);
   $('payee').options[0].textContent='Cedar Supply · '+(s.cases?.some(x=>x.payee==='new'&&x.decision!=='Blocked')?'previously paid':'new contact');
@@ -149,7 +200,9 @@ function render(s){
   for(const c of s.cases||[]){
     const button=document.createElement('button');
     button.dataset.key=c.request;
-    button.textContent=usd(c.dollars)+' · '+(c.payee==='new'?'Cedar Supply':'North Market')+' · '+c.decision+' · '+(c.receipt?'Receipt '+c.receipt:'No receipt')+' · '+new Date(c.at).toLocaleTimeString();
+    for(const [i,label] of [usd(c.dollars),c.payee==='new'?'Cedar Supply':'North Market',s.reviews?.[c.request]?.outcome==='confirmed'?'Restriction released':c.decision,new Date(c.at).toLocaleTimeString()].entries()){
+      const cell=document.createElement(i?'span':'b');cell.textContent=label;button.append(cell);
+    }
     button.onclick=()=>inspect(c);$('list').append(button);
   }
   inspect(s.cases?.[0]);

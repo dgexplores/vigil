@@ -4,11 +4,13 @@
 
 ## Can a second payment get through?
 
-1. Choose **High risk** and send $1,500 to a new contact from an unrecognized device. The ledger records the transfer first. The risk signals add up to 8/10, above the lock threshold of 7.
+An analyst has two jobs. Stop further losses if an account has been compromised, and restore access if a genuine customer was flagged. Play the customer on the left and review the outcome on the right.
+
+1. Choose **Unusual** and send $1,500 to a new contact from an unrecognized device. The ledger records the transfer first. The risk signals add up to 8/10, above the lock threshold of 7.
 2. Check the investigator’s reasons and the database outcome. Send the suggested $25. PostgreSQL rejects it. The posted total stays at $1,500. Select the first attempt to revisit the decision.
 3. **Resolve the alert.** A high score can also flag a legitimate purchase. Simulate a callback to the customer. If they confirm the payment, release the restriction and retry $25. The total becomes $1,525. If they deny it, the account stays locked for escalation.
 4. Download the JSON case file. Compare ledger receipts with rejected attempts, timestamps, score reasons and the review outcome. A declined attempt has no receipt. The original payment is never reversed.
-5. Choose **New account**, then **Routine**. Change only the amount to $1,500. A trusted device and a regular recipient score 3/10. The account stays active.
+5. Choose **Open fresh account**, then **Usual**. Change only the amount to $1,500. A trusted device and a regular recipient score 3/10. The account stays active.
 
 The simulator runs a separate Python policy pipeline against a disposable PostgreSQL database using the bank's original transfer schema and Vigil lock trigger. Amounts up to $1,000 bypass review. Larger transfers score 3, plus 3 for a first-time recipient, 2 for an unknown device and 2 for amounts of at least $3,000. Only the policy can lock the account. Gemini suggests a next check from fixed synthetic signals when available. Suggestions are cached for an hour and labeled. No bank credentials or real transactions are involved.
 
