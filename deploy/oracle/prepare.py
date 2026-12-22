@@ -90,6 +90,8 @@ def prepare(state, hostname, key_file=None, portfolio_dir=None):
             suffix = "\nRUN sed -i 's/create_engine(uri)/create_engine(uri, pool_pre_ping=True)/' db.py\n"
             if name == 'frontend':
                 suffix = "\nRUN sed -i 's/{{ platform_display_name }}/Oracle Always Free/g' templates/shared/platform_banner.html\n"
+                suffix += """RUN sed -i '/<!-- Main Content -->/a <div class="text-center mt-3"><a class="btn btn-primary" href="/lab/">Try Vigil investigation simulator without signing in</a></div>' templates/login.html
+"""
             dockerfile = state / (name + '.Dockerfile')
             dockerfile.write_text((context / 'Dockerfile').read_text() + suffix)
             build['dockerfile'] = str(dockerfile)
@@ -140,8 +142,42 @@ def prepare(state, hostname, key_file=None, portfolio_dir=None):
         else:
             svc['healthcheck'] = {'test': ['CMD', 'python', '-c', "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=5)"], 'interval': '15s', 'timeout': '10s', 'retries': 12, 'start_period': '60s'}
         services[name] = svc
-    (state / 'Caddyfile').write_text(f'{hostname} {{\n  reverse_proxy frontend:8080\n}}\n')
+    # The public lab has a disposable PostgreSQL instance, unrelated to bank accounts.
+    lab = ROOT / 'simulator'
+    password = secrets.token_urlsafe(32)
+    sql_files = [BANK / 'src/ledger/ledger-db/initdb/0_init_tables.sql',
+                 ROOT / 'vigil-system/genal_toolbox/migrations/001_account_locks.sql', lab / 'init.sql']
+    services['lab-db'] = {
+        'image': 'postgres:17-alpine', 'restart': 'unless-stopped',
+        'environment': {'POSTGRES_PASSWORD': secrets.token_urlsafe(32), 'POSTGRES_DB': 'simulator', 'LAB_SECRET': password},
+        'tmpfs': ['/var/lib/postgresql/data:size=160m'],
+        'command': ['postgres', '-c', 'shared_buffers=12MB', '-c', 'max_connections=32'],
+        'volumes': [f'{path}:/docker-entrypoint-initdb.d/{i}.sql:ro' for i, path in enumerate(sql_files)],
+        'healthcheck': {'test': ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'simulator'],
+                        'interval': '5s', 'timeout': '4s', 'retries': 15},
+        'mem_limit': '320m'}
+    services['lab'] = {
+        'build': {'context': str(lab)}, 'restart': 'unless-stopped', 'mem_limit': '192m',
+        'env_file': [str(env_file)],
+        'environment': {'PGHOST': 'lab-db', 'PGUSER': 'lab_writer', 'PGPASSWORD': password},
+        'depends_on': {'lab-db': {'condition': 'service_healthy'}}}
+    (state / 'Caddyfile').write_text(hostname + """ {
+  redir /lab /lab/
+  handle /lab/* {
+    request_body {
+      max_size 4KB
+    }
+    header Cache-Control "no-store"
+    reverse_proxy lab:8080
+  }
+  handle {
+    reverse_proxy frontend:8080
+  }
+}
+""")
     services['web'] = {'image': 'caddy:2', 'restart': 'unless-stopped', 'ports': ['80:80', '443:443'], 'volumes': [str(state / 'Caddyfile') + ':/etc/caddy/Caddyfile:ro', 'caddy-data:/data', 'caddy-config:/config'], 'depends_on': {'frontend': {'condition': 'service_healthy'}}, 'mem_limit': '128m'}
+    services['web']['depends_on']['lab'] = {'condition': 'service_started'}
+    services['web']['labels'] = {'vigil.lab': '1'}
     if portfolio_dir is not None:
         with (state / 'Caddyfile').open('a') as config:
             config.write('import /etc/caddy/sites/*.caddy\n')

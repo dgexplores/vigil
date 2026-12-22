@@ -22,6 +22,7 @@ fi
 sudo docker compose -f /opt/vigil/state/compose.json --profile agents up -d
 sudo python3 "$release/deploy/oracle/verify.py" --compose /opt/vigil/state/compose.json --timeout 600 --agents
 curl --fail --silent --show-error --max-time 30 "https://$hostname/login" >/dev/null
+curl -fsS --max-time 20 "https://$hostname/lab/health" | grep -q '"ok":true'
 printf '%s\n' "$revision" > /opt/vigil/state/deployed-revision
 rm "$archive"
 echo 'Deployment passed bank, ledger and HTTPS checks; live model evaluation is separate.'

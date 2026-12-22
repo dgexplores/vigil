@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigil · Transfer investigations</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172e39;background:#f3f5f4;font:16px/1.48 system-ui,sans-serif}
+main,nav{width:min(1100px,92%);margin:auto}nav,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#102e36;color:white}nav{padding:17px 0}nav strong{font-size:23px;letter-spacing:-1px}nav strong:before{content:'◈';color:#6ce2b5;margin-right:9px}
+a{color:inherit}nav a{font-size:14px;margin-left:15px}main{padding:34px 0}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.045em;line-height:1.1}h2{font-size:21px;letter-spacing:-.035em}
+p,small{color:#516675}small{font-size:14px}section{margin-top:20px;display:grid;grid-template-columns: .88fr 1.12fr;gap:18px}
+article{background:white;border:1px solid #dae2df;border-radius:18px;padding:24px;min-width:0}
+button,select,input{font:inherit;color:inherit;border:1px solid #c7d2d0;border-radius:9px;background:white;padding:11px;min-height:44px}
+button{cursor:pointer;font-weight:600}button:hover{background:#e3f6ed}button:disabled{opacity:.6;cursor:wait}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0}input,select{width:100%;display:block;font-size:16px;font-weight:400;margin-top:5px}
+#send{background:#00654e;color:white;width:100%;margin:6px 0 10px}#send:hover{background:#00503c}
+#badge{background:#ddf6e9;color:#07503c;padding:5px 12px;border-radius:24px;font-weight:650}
+#badge.lock{color:#963714;background:#ffeadf}
+#strip{padding:16px 20px;background:#e5eeeb;border-radius:12px;margin-top:24px}
+#steps{padding:0;list-style:none;counter-reset:step}
+li{position:relative;counter-increment:step;padding-left:42px;margin:15px 0}
+li:before{content:counter(step);position:absolute;left:0;top:1px;width:29px;line-height:29px;text-align:center;background:#e5eeeb;border-radius:100%;color:#07503c;font-weight:bold}
+li p{margin:3px 0;font-size:15px}
+#note{border-left:3px solid #00846b;background:#f2f7f6;padding:12px 16px;font-size:14px}
+#score{font:700 21px ui-monospace,monospace}#list button{display:flex;flex-wrap:wrap;justify-content:space-between;width:100%;gap:8px;margin-top:8px;font-size:14px}
+#list .chosen{border:2px solid #00846b;background:#f2faf7}
+#message{color:#923510}footer{margin-top:20px}button:focus-visible{outline:3px solid #009c85}
+@media(max-width:760px){section{grid-template-columns:1fr}article{padding:18px}nav a{margin-left:6px}main{padding:22px 0}}
+</style>
+<header><nav><strong>Vigil</strong><span><a href="/login">Bank demo</a><a href="https://github.com/dgexplores/vigil">GitHub ↗</a></span></nav></header>
+<main>
+<h1>Investigate a transfer</h1>
+<p>Send a fictional payment, see why the account locks, then try sending $25. No sign-in or real money.</p>
+<div id="strip" class="line"><strong id="account">New demo account</strong><span id="total"></span><button id="reset">New account</button></div>
+<section>
+<article>
+<h2>Transaction simulator</h2>
+<div class="line"><button id="usual">Routine · $80</button><button id="risk">High risk · $1,500</button></div>
+<form id="form">
+<label>Amount in USD<input required type="number" id="amount" min="1" max="10000" step="1" value="1500"></label>
+<label>Recipient<select id="payee"><option value="new">Cedar Supply · new contact</option><option value="regular">North Market · regular payee</option></select></label>
+<label>Device<select id="device"><option value="new">Unrecognized device</option><option value="known">Trusted device</option></select></label>
+<button id="send" disabled>Send test transfer</button></form>
+<small id="hint">The monitor reviews amounts above $1,000. A score of 7 or more locks future payments.</small>
+<p id="message" role="alert"></p>
+</article>
+<article aria-live="polite" id="panel">
+<div class="line"><h2>Investigation</h2><span id="badge">Active</span></div>
+<div class="line"><strong id="decision">Waiting for a transfer</strong><span id="score"></span></div>
+<ol id="steps"></ol>
+<div id="note">The case file will show the monitor, investigator, orchestrator and database outcome.</div>
+</article></section>
+<article style="margin-top:18px"><div class="line"><h2>Recent attempts</h2><small>Choose an attempt to inspect its decision.</small></div>
+<div id="list">No payments yet.</div></article>
+<footer><small>This isolated simulation uses a transparent scoring policy and the bank demo’s PostgreSQL lock trigger. Gemini can suggest an analyst check. It cannot lock accounts here. The bank demo runs a separate agent pipeline. Cases are temporary.</small></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const usd=value=>value.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+let token=sessionStorage.getItem('vigil-case')||crypto.randomUUID(), selected, current={}, pending;
+sessionStorage.setItem('vigil-case',token);
+function preset(amount,flag){
+  $('amount').value=amount;
+  $('payee').value=flag?'new':'regular';
+  $('device').value=flag?'new':'known';
+}
+$('usual').onclick=()=>preset(80,false);
+$('risk').onclick=()=>preset(1500,true);
+function step(title,description){
+  const li=document.createElement('li'),b=document.createElement('strong'),p=document.createElement('p');
+  b.textContent=title;p.textContent=description;li.append(b,p);$('steps').append(li);
+}
+async function api(route,data){
+  const response=await fetch('/lab/'+route,{headers:{'X-Session':token,'Content-Type':'application/json'},
+    method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(18000)});
+  if(!response.ok)throw Error(response.status===409?'Start a new account to continue.':'Connection interrupted. Retry the same transfer to check its receipt.');
+  return response.json();
+}
+function inspect(c){
+  selected=c?.request;
+  for(const item of $('list').children)item.classList.toggle('chosen',item.dataset.key===selected);
+  $('steps').replaceChildren();
+  $('decision').textContent=c?usd(c.dollars)+' · '+c.decision:'Waiting for a transfer';
+  $('score').textContent=c?.score!=null?c.score+'/10':'';
+  if(!c){$('note').textContent='Start with the high-risk example. Inspect the score, then try a smaller payment.';return}
+  if(c.decision==='Blocked'){
+    step('Ledger · payment declined',c.reasons[0]);
+    step('Monitor · no new transaction','The total is unchanged. The earlier account lock is still in force.');
+    $('note').textContent='Select the earlier transfer below to review the lock decision.';return;
+  }
+  step('Monitor · transfer posted',c.score==null?c.reasons[0]:'Amount exceeded $1,000. Opened an investigation.');
+  if(c.score==null){$('note').textContent='No investigation needed. Try a high-risk transfer next.';return}
+  step('Investigator · risk signals',c.reasons.join(' · '));
+  step('Orchestrator · '+(c.score>=7?'restrict account':'keep active'),c.score+' out of 10. Lock threshold is 7.');
+  step('Actuator · '+(c.score>=7?'lock recorded':'no restriction'),c.score>=7?'The original transfer stands. PostgreSQL will block the next payment.':'Future transfers can proceed.');
+  $('note').textContent='Requesting a second opinion from Gemini…';
+  api('advice?request='+c.request).catch(()=>({})).then(r=>{
+    if(selected===c.request)$('note').textContent=r.note?'Gemini analyst suggestion'+(r.cached?' · cached':'')+' — '+r.note:'Gemini unavailable. The policy decision above is independent of the model.';
+  });
+}
+function render(s){
+  current=s;
+  $('account').textContent=s.account?'Demo account · '+s.account:'New demo account';
+  $('badge').textContent=s.locked?'Outgoing locked':'Active';
+  $('badge').className=s.locked?'lock':'';
+  $('total').textContent=(s.count||0)+' posted · '+usd(s.total||0);
+  $('send').textContent=s.locked?'Test blocked payment':'Send test transfer';
+  $('hint').textContent=s.locked?'Try $25 to verify the lock. Start a new account to run another scenario.':'Transfers above $1,000 are reviewed. A score of 7 or more locks future payments.';
+  if(s.locked)preset(25,false);
+  $('payee').options[0].textContent='Cedar Supply · '+(s.cases?.some(x=>x.payee==='new'&&x.decision!=='Blocked')?'previously paid':'new contact');
+  $('list').textContent=s.cases?.length?'':'No payments yet.';
+  for(const c of s.cases||[]){
+    const button=document.createElement('button');
+    button.dataset.key=c.request;
+    button.textContent=usd(c.dollars)+' · '+(c.payee==='new'?'Cedar Supply':'North Market')+' · '+c.decision+' · #'+c.request.slice(0,8);
+    button.onclick=()=>inspect(c);$('list').append(button);
+  }
+  inspect(s.cases?.[0]);
+}
+function busy(flag){
+  for(const id of ['send','reset','risk','usual','amount','device','payee'])$(id).disabled=flag;
+}
+$('reset').onclick=()=>{
+  token=crypto.randomUUID();sessionStorage.setItem('vigil-case',token);pending=null;
+  $('message').textContent='';preset(1500,true);render({});
+};
+$('form').onsubmit=async e=>{
+  e.preventDefault();if($('send').disabled)return;
+  const data={dollars:$('amount').valueAsNumber,payee:$('payee').value,device:$('device').value};
+  if(!pending||JSON.stringify(data)!==pending.key)pending={key:JSON.stringify(data),id:crypto.randomUUID()};
+  busy(true);$('message').textContent='Checking the ledger…';
+  try{
+    render(await api('transfer',{...data,request:pending.id}));
+    pending=null;$('message').textContent='';
+    if(innerWidth<=760)$('panel').scrollIntoView({behavior:'smooth'});
+  }catch(err){$('message').textContent=err.message}finally{busy(false)}
+};
+busy(true);
+api('state').then(render).catch(e=>$('message').textContent=e.message).finally(()=>busy(false));
+</script></html>

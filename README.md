@@ -1,11 +1,23 @@
 # Vigil
 
+**[Open the investigation dashboard →](https://vigil-161-118-164-31.sslip.io/lab/)** · No sign-in · Fictional transfers only
+
+## Can a second payment get through?
+
+1. Choose **High risk** and send $1,500 to a new contact from an unrecognized device. The ledger records the transfer first. The risk signals add up to 8/10, above the lock threshold of 7.
+2. Check the investigator’s reasons and the database outcome. Send the suggested $25. PostgreSQL rejects it. The posted total stays at $1,500. Select the first attempt to revisit the decision.
+3. Choose **New account**, then **Routine**. Change only the amount to $1,500. A trusted device and a regular recipient score 3/10. The account stays active.
+
+The simulator runs a separate Python policy pipeline against a disposable PostgreSQL database using the bank's original transfer schema and Vigil lock trigger. Amounts up to $1,000 bypass review. Larger transfers score 3, plus 3 for a first-time recipient, 2 for an unknown device and 2 for amounts of at least $3,000. Only the policy can lock the account. Gemini suggests a next check from fixed synthetic signals when available. Suggestions are cached for an hour and labeled. No bank credentials or real transactions are involved.
+
+Refresh to recover this tab’s account. New accounts have separate histories. Each allows 30 attempts and shows the last 12. The temporary database resets on restart. The [browser test](simulator/check.py) exercises the live flow with Python Playwright and Chrome.
+
 ### From a suspicious transfer to an enforceable decision
 
 A Python AI-agent workflow that monitors a banking demo, investigates unusual
 transfers, and blocks future outgoing payments when its risk policy is met.
 
-**[Open the live demo →](https://vigil-161-118-164-31.sslip.io/login)** ·
+**[Open the separate banking demo →](https://vigil-161-118-164-31.sslip.io/login)** ·
 [Cloud verification](docs/ORACLE_VERIFICATION.md) ·
 [Engineering contributions](PORTFOLIO.md) ·
 [Deployment guide](deploy/oracle/README.md)
@@ -33,7 +45,7 @@ and Google's Bank of Anthos. Upstream authorship is retained.
 3. Read the [verified cloud walkthrough](docs/ORACLE_VERIFICATION.md) to see how
    an alert became an investigation, a database lock, and a rejected later transfer.
 
-The public page is the banking interface. Investigation and action happen in
+The login page opens the banking interface. Investigation and action happen in
 private background services; there is no separate public AI chat or agent API.
 **Use fictional data only.** This is a portfolio demonstration, not an actual bank.
 Free hosting capacity and model quotas can affect availability.
